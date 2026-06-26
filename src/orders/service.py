@@ -10,6 +10,18 @@ logger = logging.getLogger(__name__)
 
 
 def calculate_order_total(items):
+    if not isinstance(items, list):
+        raise TypeError(f"Expected a list of items, got {type(items).__name__}")
+    if not items:
+        raise ValueError("Items list must not be empty")
+    for i, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise TypeError(f"Item at index {i} must be a dict, got {type(item).__name__}")
+        if "price" not in item:
+            raise KeyError(f"Item at index {i} is missing required key 'price'")
+        if "quantity" not in item:
+            raise KeyError(f"Item at index {i} is missing required key 'quantity'")
+
     subtotal = sum(item["price"] * item["quantity"] for item in items)
     tax = subtotal * 0.08
     return {
@@ -39,6 +51,9 @@ def get_order(order_id):
 def create_order(data):
     logger.info("Creating new order")
     try:
+        if not isinstance(data, dict):
+            return format_error_response("Request data must be a JSON object", "VALIDATION_ERROR")
+
         valid, error = validate_email(data.get("customer_email"))
         if not valid:
             return format_error_response(error, "VALIDATION_ERROR")
@@ -88,12 +103,19 @@ def list_orders(page=1, page_size=20, status=None):
 
 
 def get_order_total_formatted(order_id, currency="USD"):
-    order_response = get_order(order_id)
-    if order_response["status"] == "error":
-        return order_response
-    order = order_response["data"]
-    totals = calculate_order_total(order["items"])
-    return format_response({
-        "order_id": order_id,
-        "formatted_total": format_currency(totals["total"], currency),
-    })
+    try:
+        order_response = get_order(order_id)
+        if order_response["status"] == "error":
+            return order_response
+        order = order_response["data"]
+        totals = calculate_order_total(order["items"])
+        return format_response({
+            "order_id": order_id,
+            "formatted_total": format_currency(totals["total"], currency),
+        })
+    except (TypeError, ValueError, KeyError) as e:
+        logger.error(f"Error formatting order total for {order_id}: {e}")
+        return format_error_response(str(e), "VALIDATION_ERROR")
+    except Exception as e:
+        logger.error(f"Error formatting order total for {order_id}: {e}")
+        return format_error_response(f"Internal error: {e}", "INTERNAL_ERROR")
