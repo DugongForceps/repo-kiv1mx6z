@@ -21,12 +21,15 @@ def send_email_notification(to_email, subject, body):
                 "Subject must be between 2 and 200 characters", "VALIDATION_ERROR"
             )
 
+        if not body or not body.strip():
+            return format_error_response("Email body is required", "VALIDATION_ERROR")
+
         notification = {
             "id": "notif-1",
             "type": "email",
             "to": to_email.lower().strip(),
             "subject": subject,
-            "body": body,
+            "body": body.strip(),
             "sent_at": datetime.now(timezone.utc).isoformat(),
         }
         return format_response(notification, message="Email sent successfully")

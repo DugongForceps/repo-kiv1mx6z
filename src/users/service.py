@@ -23,6 +23,9 @@ def get_user(user_id):
 def create_user(data):
     logger.info("Creating new user")
     try:
+        if not isinstance(data, dict):
+            return format_error_response("Request data must be a JSON object", "VALIDATION_ERROR")
+
         valid, error = validate_email(data.get("email"))
         if not valid:
             return format_error_response(error, "VALIDATION_ERROR")

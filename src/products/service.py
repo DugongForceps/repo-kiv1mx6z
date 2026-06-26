@@ -31,6 +31,9 @@ def get_product(product_id):
 def create_product(data):
     logger.info("Creating new product")
     try:
+        if not isinstance(data, dict):
+            return format_error_response("Request data must be a JSON object", "VALIDATION_ERROR")
+
         name, error = sanitize_string(data.get("name", ""), min_length=2, max_length=100)
         if error:
             return format_error_response(
@@ -85,11 +88,18 @@ def list_products(page=1, page_size=20, category=None, min_price=None, max_price
 
 
 def get_product_price_formatted(product_id, currency="USD"):
-    product_response = get_product(product_id)
-    if product_response["status"] == "error":
-        return product_response
-    product = product_response["data"]
-    return format_response({
-        "product_id": product_id,
-        "formatted_price": format_currency(product["price"], currency),
-    })
+    try:
+        product_response = get_product(product_id)
+        if product_response["status"] == "error":
+            return product_response
+        product = product_response["data"]
+        return format_response({
+            "product_id": product_id,
+            "formatted_price": format_currency(product["price"], currency),
+        })
+    except (TypeError, ValueError) as e:
+        logger.error(f"Error formatting product price for {product_id}: {e}")
+        return format_error_response(str(e), "VALIDATION_ERROR")
+    except Exception as e:
+        logger.error(f"Error formatting product price for {product_id}: {e}")
+        return format_error_response(f"Internal error: {e}", "INTERNAL_ERROR")
